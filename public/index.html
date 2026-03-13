@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>就活管理アプリ</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, sans-serif; background: #f5f5f5; color: #333; }
+    header { background: #fff; padding: 16px 24px; border-bottom: 1px solid #eee; }
+    header h1 { font-size: 18px; font-weight: 600; }
+    .container { max-width: 800px; margin: 24px auto; padding: 0 16px; }
+    .form-card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 24px; border: 1px solid #eee; }
+    .form-card h2 { font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; font-family: inherit; }
+    textarea { height: 80px; resize: none; }
+    button { background: #0070f3; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-size: 14px; cursor: pointer; width: 100%; }
+    button:hover { background: #0060df; }
+    .list-card { background: #fff; border-radius: 12px; border: 1px solid #eee; overflow: hidden; }
+    .list-header { padding: 16px 20px; border-bottom: 1px solid #eee; font-size: 15px; font-weight: 600; }
+    .item { padding: 16px 20px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+    .item:last-child { border-bottom: none; }
+    .item-info h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .item-info p { font-size: 12px; color: #888; }
+    .badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+    .badge.applied { background: #e8f4fd; color: #0070f3; }
+    .badge.interview { background: #fff8e1; color: #f59e0b; }
+    .badge.offered { background: #e8f5e9; color: #22c55e; }
+    .badge.rejected { background: #fde8e8; color: #ef4444; }
+    .badge.bookmarked { background: #f3f0ff; color: #7c3aed; }
+    .badge.es_submitted { background: #e8f4fd; color: #0284c7; }
+    .delete-btn { background: none; border: none; color: #ccc; cursor: pointer; font-size: 18px; width: auto; padding: 4px 8px; }
+    .delete-btn:hover { color: #ef4444; background: none; }
+    .empty { text-align: center; padding: 40px; color: #aaa; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>就活管理アプリ</h1>
+  </header>
+  <div class="container">
+    <div class="form-card">
+      <h2>企業を追加する</h2>
+      <div class="form-row">
+        <input type="text" id="company" placeholder="企業名" />
+        <select id="status">
+          <option value="bookmarked">気になる</option>
+          <option value="applied">応募済み</option>
+          <option value="es_submitted">ES提出済み</option>
+          <option value="interview">面接中</option>
+          <option value="offered">内定</option>
+          <option value="rejected">不採用</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <input type="date" id="deadline" />
+        <div></div>
+      </div>
+      <textarea id="notes" placeholder="メモ（任意）"></textarea>
+      <br><br>
+      <button onclick="addApplication()">追加する</button>
+    </div>
+    <div class="list-card">
+      <div class="list-header">選考リスト</div>
+      <div id="list"><div class="empty">まだ企業が登録されていません</div></div>
+    </div>
+  </div>
+  <script>
+    const STATUS_LABEL = {
+      bookmarked: '気になる',
+      applied: '応募済み',
+      es_submitted: 'ES提出済み',
+      interview: '面接中',
+      offered: '内定',
+      rejected: '不採用'
+    }
+
+    async function load() {
+      const res = await fetch('/api/applications')
+      const data = await res.json()
+      const list = document.getElementById('list')
+      if (!data.length) {
+        list.innerHTML = '<div class="empty">まだ企業が登録されていません</div>'
+        return
+      }
+      list.innerHTML = data.map(a => `
+        <div class="item">
+          <div class="item-info">
+            <h3>${a.company_name}</h3>
+            <p>${a.deadline ? '締切: ' + a.deadline : ''}${a.notes ? '　' + a.notes : ''}</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="badge ${a.status}">${STATUS_LABEL[a.status]}</span>
+            <button class="delete-btn" onclick="deleteApp('${a.id}')">×</button>
+          </div>
+        </div>
+      `).join('')
+    }
+
+    async function addApplication() {
+      const company_name = document.getElementById('company').value.trim()
+      if (!company_name) { alert('企業名を入力してください'); return }
+      const status = document.getElementById('status').value
+      const deadline = document.getElementById('deadline').value
+      const notes = document.getElementById('notes').value
+      await fetch('/api/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company_name, status, deadline, notes })
+      })
+      document.getElementById('company').value = ''
+      document.getElementById('notes').value = ''
+      document.getElementById('deadline').value = ''
+      load()
+    }
+
+    async function deleteApp(id) {
+      if (!confirm('削除しますか？')) return
+      await fetch('/api/applications?id=' + id, { method: 'DELETE' })
+      load()
+    }
+
+    load()
+  </script>
+</body>
+</html>
